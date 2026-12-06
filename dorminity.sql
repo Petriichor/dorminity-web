@@ -2,11 +2,11 @@
 -- DATABASE SCHEMA & SEED DATA: DORMINITY (Sistem Informasi Manajemen Asrama)
 -- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS dorminity_db
+CREATE DATABASE IF NOT EXISTS db_dorminity
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE dorminity_db;
+USE db_dorminity;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS catatan_disiplin;
