@@ -1,4 +1,8 @@
-CREATE DATABASE tugasKelompokSMBD;
+CREATE DATABASE IF NOT EXISTS db_dorminity
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE db_dorminity;
 
 CREATE USER 'A'@'localhost' IDENTIFIED BY 'passA';
 CREATE USER 'B'@'localhost' IDENTIFIED BY 'passB';
