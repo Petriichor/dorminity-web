@@ -11,7 +11,13 @@
 
     User userLogin = (User) session.getAttribute("userLogin");
     String roleLabel = "Guest";
-    if (userLogin instanceof Mahasiswa) {
+    if (userLogin == null) {
+        if ("mahasiswa".equalsIgnoreCase(request.getParameter("previewRole"))) {
+            roleLabel = "Mahasiswa (Preview)";
+        } else {
+            roleLabel = "Senior Resident (Preview)";
+        }    
+    } else if (userLogin instanceof Mahasiswa) {
         Mahasiswa mhs = (Mahasiswa) userLogin;
         String kamar = (mhs.getNomorKamar() != null && !mhs.getNomorKamar().isEmpty()) 
                        ? " - Kamar " + mhs.getNomorKamar() : "";

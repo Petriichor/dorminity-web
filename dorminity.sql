@@ -1,4 +1,4 @@
--- ============================================================================
+dorminity_db-- ============================================================================
 -- DATABASE SCHEMA & SEED DATA: DORMINITY (Sistem Informasi Manajemen Asrama)
 -- ============================================================================
 
@@ -294,3 +294,4 @@ INSERT INTO catatan_disiplin (
 ('103052400102', 'SR001', 'B-01', 'Membawa kompor gas atau alat masak berapi terbuka',
  '2026-12-03', 'BERAT', 25, 'Penyitaan kompor portable & lapor orang tua', TRUE);
  
+db_dorminity
