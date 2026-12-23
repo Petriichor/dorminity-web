@@ -51,14 +51,14 @@ public class SeniorResident extends User implements Approval {
     @Override
     public void approve(Izin izin) {
         if (izin != null) {
-            izin.setStatus("Disetujui");
+            izin.setStatus("DISETUJUI");
         }
     }
 
     @Override
     public void reject(Izin izin, String alasan) {
         if (izin != null) {
-            izin.setStatus("Ditolak");
+            izin.setStatus("DITOLAK");
         }
     }
 
