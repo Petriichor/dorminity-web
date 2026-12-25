@@ -69,7 +69,7 @@ public class DashboardServlet extends HttpServlet {
         }
 
         request.setAttribute("kartu", kartu);
-        request.getRequestDispatcher("/WEB-INF/views/dashboard.jsp").forward(request, response);
+        request.getRequestDispatcher("/dashboard.jsp").forward(request, response);
     }
 
     private String teks(String s) {

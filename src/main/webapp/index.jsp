@@ -1,1 +1,3 @@
-<% response.sendRedirect(request.getContextPath() + "/kedisiplinan"); %>
+<%
+    response.sendRedirect(request.getContextPath() + "/login");
+%>
