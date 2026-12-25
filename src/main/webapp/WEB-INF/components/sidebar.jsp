@@ -10,7 +10,7 @@
         <a class="nav-link <%= "dashboard".equals(activeMenu) ? "active" : "" %>" href="<%= ctx %>/dashboard">
             <i class="bi bi-speedometer2"></i> Dashboard
         </a>
-        <a class="nav-link <%= "kamar".equals(activeMenu) ? "active" : "" %>" href="<%= ctx %>/kamar">
+        <a class="nav-link <%= "kamar".equals(activeMenu) ? "active" : "" %>" href="<%= ctx %>/gedung-kamar">
             <i class="bi bi-building"></i> Gedung &amp; Kamar
         </a>
         <a class="nav-link <%= "perizinan".equals(activeMenu) ? "active" : "" %>" href="<%= ctx %>/perizinan">

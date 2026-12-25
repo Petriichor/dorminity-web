@@ -15,7 +15,7 @@ import java.sql.SQLException;
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
 
-    private static final String VIEW_LOGIN = "/WEB-INF/views/login.jsp";
+    private static final String VIEW_LOGIN = "/login.jsp";
     private final AuthDAO authDAO = new AuthDAO();
 
     @Override
