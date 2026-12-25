@@ -32,7 +32,7 @@
 </jsp:include>
 
 <%-- Samakan pembungkus konten ini dengan kedisiplinan.jsp bila class-nya berbeda --%>
-<div class="main-content">
+<div class="main-wrapper">
     <jsp:include page="/WEB-INF/components/header.jsp">
         <jsp:param name="pageTitle" value="Dashboard"/>
         <jsp:param name="pageSubtitle" value="Ringkasan aktivitas asrama"/>
