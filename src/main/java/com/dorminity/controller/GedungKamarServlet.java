@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.RequestDispatcher;
 
 @WebServlet("/gedung-kamar")
 public class GedungKamarServlet extends HttpServlet {
@@ -34,37 +35,50 @@ public class GedungKamarServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
+        throws ServletException, IOException {
 
-        HttpSession session = request.getSession(false);
-        if (session == null || session.getAttribute("userLogin") == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return;
+    HttpSession session = request.getSession(false);
+    if (session == null || session.getAttribute("userLogin") == null) {
+        response.sendRedirect(request.getContextPath() + "/login");
+        return;
+    }
+
+    response.setCharacterEncoding("UTF-8");
+
+    try {
+        String filterGedung = request.getParameter("gedung");
+        if (filterGedung != null) {
+            filterGedung = filterGedung.trim();
         }
 
-        try {
-            String filterGedung = request.getParameter("gedung");
+        request.setAttribute("selectedGedung", filterGedung);
+        request.setAttribute("listKamar", dao.getDaftarKamar(filterGedung));
+        request.setAttribute("listGedung", dao.getNamaGedungList());
+        request.setAttribute("totalKamar", dao.getTotalKamar());
+        request.setAttribute("totalKapasitas", dao.getTotalKapasitas());
+        request.setAttribute("totalPenghuni", dao.getTotalPenghuniTerisi());
+        request.setAttribute("jumlahKamarPenuh", dao.getJumlahKamarPenuh());
 
-            request.setAttribute("listKamar", dao.getDaftarKamar(filterGedung));
-            request.setAttribute("listGedung", dao.getNamaGedungList());
-            request.setAttribute("totalKamar", dao.getTotalKamar());
-            request.setAttribute("totalKapasitas", dao.getTotalKapasitas());
-            request.setAttribute("totalPenghuni", dao.getTotalPenghuniTerisi());
-            request.setAttribute("jumlahKamarPenuh", dao.getJumlahKamarPenuh());
+        Object flash = session.getAttribute("flashMessage");
+        if (flash != null) {
+            request.setAttribute("flashMessage", flash.toString());
+            request.setAttribute("flashType", session.getAttribute("flashType"));
+            session.removeAttribute("flashMessage");
+            session.removeAttribute("flashType");
+        }
 
-            String flash = (String) session.getAttribute("flashMessage");
-            if (flash != null) {
-                request.setAttribute("flashMessage", flash);
-                request.setAttribute("flashType", session.getAttribute("flashType"));
-                session.removeAttribute("flashMessage");
-                session.removeAttribute("flashType");
-            }
-
-            request.getRequestDispatcher("/gedung-kamar.jsp").forward(request, response);
-        } catch (SQLException e) {
+        RequestDispatcher rd = request.getRequestDispatcher("/gedung-kamar.jsp");
+        if (!response.isCommitted()) {
+            rd.forward(request, response);
+        }
+    } catch (SQLException e) {
+        log("Gagal memuat data gedung & kamar", e);
+        if (!response.isCommitted()) {
+            response.reset();
             throw new ServletException("Gagal memuat data gedung & kamar", e);
         }
     }
+}
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
