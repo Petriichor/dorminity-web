@@ -35,7 +35,7 @@ CREATE TABLE kamar (
     nomor_kamar VARCHAR(15) PRIMARY KEY,
     kode_gedung VARCHAR(10) NOT NULL,
     lantai INT NOT NULL DEFAULT 1,
-    kapasitas INT NOT NULL DEFAULT 2,
+    kapasitas INT NOT NULL DEFAULT 4,
     terisi INT NOT NULL DEFAULT 0,
     status_kamar ENUM('TERSEDIA', 'PENUH', 'PERBAIKAN') NOT NULL DEFAULT 'TERSEDIA',
     CONSTRAINT fk_kamar_gedung
