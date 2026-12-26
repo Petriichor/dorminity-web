@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
+<c:set var="isHelpDesk" value="${sessionScope.userRole eq 'HelpDesk' or (not empty sessionScope.userLogin and sessionScope.userLogin['class'].simpleName eq 'HelpDesk')}" />
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -8,6 +9,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Gedung &amp; Kamar - DORMINITY</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Library ikon untuk sidebar & komponen template -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="${ctx}/css/style.css">
     <!-- Scope khusus halaman ini; prefix gk- agar tidak menimpa class bawaan style.css -->
     <style>
@@ -16,6 +19,9 @@
         .gk-card-value { font-size: 1.75rem; font-weight: 700; }
         .gk-table th { white-space: nowrap; }
         .gk-penghuni-kosong { color: #adb5bd; font-style: italic; }
+        /* Layout: sisakan ruang sidebar; sesuaikan 240px dengan lebar sidebar di style.css tim */
+        .gk-main { margin-left: 240px; min-height: 100vh; background: #f5f6fa; transition: margin-left .25s ease; }
+        @media (max-width: 991.98px) { .gk-main { margin-left: 0; } }
     </style>
 </head>
 <body>
@@ -74,7 +80,7 @@
 
             <div class="row g-4">
                 <!-- Tabel daftar kamar -->
-                <div class="col-lg-8">
+                <div class="${isHelpDesk ? 'col-lg-8' : 'col-12'}">
                     <div class="card gk-stat-card">
                         <div class="card-body">
                             <h2 class="h6 fw-bold">Daftar Kamar Asrama</h2>
@@ -142,65 +148,58 @@
                     </div>
                 </div>
 
-                <!-- Form alokasi kamar -->
-                <div class="col-lg-4">
-                    <div class="card gk-stat-card">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h2 class="h6 fw-bold mb-0">Alokasi Kamar</h2>
-                                <span class="badge text-bg-dark">Khusus HelpDesk</span>
-                            </div>
-                            <p class="text-muted small">Penempatan mahasiswa ke kamar tersedia</p>
+                <!-- Form alokasi kamar: hanya dirender untuk HelpDesk -->
+                <c:if test="${isHelpDesk}">
+                    <div class="col-lg-4">
+                        <div class="card gk-stat-card">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h2 class="h6 fw-bold mb-0">Alokasi Kamar</h2>
+                                    <span class="badge text-bg-dark">Khusus HelpDesk</span>
+                                </div>
+                                <p class="text-muted small">Penempatan mahasiswa ke kamar tersedia</p>
 
-                            <c:choose>
-                                <c:when test="${sessionScope.userLogin.role eq 'HelpDesk'}">
-                                    <form method="post" action="${ctx}/gedung-kamar" id="formAlokasi">
-                                        <div class="mb-3">
-                                            <label for="nim" class="form-label small fw-semibold">NIM Mahasiswa</label>
-                                            <input type="text" class="form-control" id="nim" name="nim"
-                                                   placeholder="Contoh: 1810512098" required>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label for="nama" class="form-label small fw-semibold">Nama Lengkap Mahasiswa</label>
-                                            <input type="text" class="form-control" id="nama" name="nama"
-                                                   placeholder="Masukkan nama lengkap">
-                                        </div>
-                                        <div class="mb-3">
-                                            <label for="gedung" class="form-label small fw-semibold">Gedung</label>
-                                            <select class="form-select" id="gedung" name="gedung" required>
-                                                <option value="" selected disabled>Pilih gedung</option>
-                                                <c:forEach var="g" items="${listGedung}">
-                                                    <option value="${g}">${g}</option>
-                                                </c:forEach>
-                                            </select>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label for="nomorKamar" class="form-label small fw-semibold">Nomor Kamar</label>
-                                            <select class="form-select" id="nomorKamar" name="nomorKamar" required disabled>
-                                                <option value="" selected disabled>Pilih gedung dulu</option>
-                                            </select>
-                                            <div class="form-text small">Kamar penuh / perbaikan otomatis disembunyikan.</div>
-                                        </div>
-                                        <div class="mb-3">
-                                            <label for="tanggalCheckin" class="form-label small fw-semibold">Tanggal Check-in</label>
-                                            <input type="date" class="form-control" id="tanggalCheckin"
-                                                   name="tanggalCheckin" required>
-                                        </div>
-                                        <div class="d-grid gap-2 d-md-flex">
-                                            <button type="submit" class="btn btn-primary flex-fill">Alokasikan Kamar</button>
-                                            <button type="reset" class="btn btn-outline-secondary">Reset</button>
-                                        </div>
-                                    </form>
-                                </c:when>
-                                <c:otherwise>
-                                    <div class="alert alert-secondary small mb-0">
-                                        Form alokasi hanya dapat diakses oleh akun HelpDesk.
+                                <form method="post" action="${ctx}/gedung-kamar" id="formAlokasi">
+                                    <div class="mb-3">
+                                        <label for="nim" class="form-label small fw-semibold">NIM Mahasiswa</label>
+                                        <input type="text" class="form-control" id="nim" name="nim"
+                                               placeholder="Contoh: 1810512098" required>
                                     </div>
-                                </c:otherwise>
-                            </c:choose>
+                                    <div class="mb-3">
+                                        <label for="nama" class="form-label small fw-semibold">Nama Lengkap Mahasiswa</label>
+                                        <input type="text" class="form-control" id="nama" name="nama"
+                                               placeholder="Masukkan nama lengkap">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="gedung" class="form-label small fw-semibold">Gedung</label>
+                                        <select class="form-select" id="gedung" name="gedung" required>
+                                            <option value="" selected disabled>Pilih gedung</option>
+                                            <c:forEach var="g" items="${listGedung}">
+                                                <option value="${g}">${g}</option>
+                                            </c:forEach>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="nomorKamar" class="form-label small fw-semibold">Nomor Kamar</label>
+                                        <select class="form-select" id="nomorKamar" name="nomorKamar" required disabled>
+                                            <option value="" selected disabled>Pilih gedung dulu</option>
+                                        </select>
+                                        <div class="form-text small">Kamar penuh / perbaikan otomatis disembunyikan.</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="tanggalCheckin" class="form-label small fw-semibold">Tanggal Check-in</label>
+                                        <input type="date" class="form-control" id="tanggalCheckin"
+                                               name="tanggalCheckin" required>
+                                    </div>
+                                    <div class="d-grid gap-2 d-md-flex">
+                                        <button type="submit" class="btn btn-primary flex-fill">Alokasikan Kamar</button>
+                                        <button type="reset" class="btn btn-outline-secondary">Reset</button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </c:if>
             </div>
         </div>
     </main>
@@ -213,8 +212,8 @@
             {
                 nomor: "<c:out value="${k.nomorKamar}"/>",
                 gedung: "<c:out value="${k.namaGedung}"/>",
-                tersedia: ${k.status ne 'Perbaikan' && !k.penuh}
-            }<c:if test="${!s.last}">,</c:if>
+                tersedia: ${k.status ne 'Perbaikan' and not k.penuh}
+            }<c:if test="${not s.last}">,</c:if>
             </c:forEach>
         ];
 
