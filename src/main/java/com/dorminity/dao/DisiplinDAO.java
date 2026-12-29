@@ -11,6 +11,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -72,49 +73,86 @@ public class DisiplinDAO {
         return daftar;
     }
 
-    public void insertPelanggaran(String nimMahasiswa, String dicatatOleh, CatatanDisiplin catatan) throws SQLException {
-        String sql = "INSERT INTO catatan_disiplin "
-                   + "(nim_mahasiswa, dicatat_oleh, nama_pelanggaran, tanggal_kejadian, kategori, poin, sanksi_sosial, wajib_lapor_ortu) "
-                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    public Map<String, Object> cariAturanByKode(String kodeAturan) throws SQLException {
+        String sql = "SELECT kode_aturan, nama_pelanggaran, kategori, poin, sanksi_default "
+                   + "FROM aturan_poin WHERE kode_aturan = ? LIMIT 1";
 
-        String kategori = (catatan instanceof PelanggaranRingan) ? "RINGAN" : "BERAT";
+        try (Connection conn = KoneksiDB.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, kodeAturan);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("kodeAturan", rs.getString("kode_aturan"));
+                    row.put("namaPelanggaran", rs.getString("nama_pelanggaran"));
+                    row.put("kategori", rs.getString("kategori"));
+                    row.put("poin", rs.getInt("poin"));
+                    row.put("sanksiDefault", rs.getString("sanksi_default"));
+                    return row;
+                }
+            }
+        }
+        return null;
+    }
+
+    public void insertPelanggaran(String nimMahasiswa, String dicatatOleh, String kodeAturan, CatatanDisiplin catatan)
+            throws SQLException {
+        String sql = "INSERT INTO catatan_disiplin "
+                   + "(nim_mahasiswa, dicatat_oleh, kode_aturan, nama_pelanggaran, tanggal_kejadian, kategori, poin, sanksi_sosial, wajib_lapor_ortu) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        String kategori;
         String sanksiSosial = null;
-        boolean wajibLaporOrtu = false;
+        boolean wajibLaporOrtu;
 
         if (catatan instanceof PelanggaranRingan) {
+            kategori = "RINGAN";
             sanksiSosial = ((PelanggaranRingan) catatan).getSanksiSosial();
-        } else if (catatan instanceof PelanggaranBerat) {
-            PelanggaranBerat pb = (PelanggaranBerat) catatan;
-            wajibLaporOrtu = pb.isLaporOrtu();
-            sanksiSosial = wajibLaporOrtu ? "Wajib Lapor Orang Tua" : "Pembinaan Senior Resident";
+            wajibLaporOrtu = false;
+        } else {
+            kategori = "BERAT";
+            wajibLaporOrtu = ((PelanggaranBerat) catatan).isLaporOrtu();
         }
 
         try (Connection conn = KoneksiDB.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nimMahasiswa);
             ps.setString(2, dicatatOleh);
-            ps.setString(3, catatan.getNamaPelanggaran());
-            ps.setDate(4, Date.valueOf(catatan.getTanggal()));
-            ps.setString(5, kategori);
-            ps.setInt(6, catatan.getPoin());
-            ps.setString(7, sanksiSosial);
-            ps.setBoolean(8, wajibLaporOrtu);
+            if (kodeAturan != null && !kodeAturan.trim().isEmpty()) {
+                ps.setString(3, kodeAturan.trim());
+            } else {
+                ps.setNull(3, Types.VARCHAR);
+            }
+            ps.setString(4, catatan.getNamaPelanggaran());
+            ps.setDate(5, Date.valueOf(catatan.getTanggal()));
+            ps.setString(6, kategori);
+            ps.setInt(7, catatan.getPoin());
+            if (sanksiSosial != null && !sanksiSosial.trim().isEmpty()) {
+                ps.setString(8, sanksiSosial.trim());
+            } else {
+                ps.setNull(8, Types.VARCHAR);
+            }
+            ps.setBoolean(9, wajibLaporOrtu);
             ps.executeUpdate();
         }
     }
-    
+
     public List<String[]> getDaftarReferensiAturan() throws SQLException {
         List<String[]> list = new ArrayList<>();
-        String sql = "SELECT nama_pelanggaran, kategori, poin FROM aturan_poin ORDER BY kode_aturan";
+        String sql = "SELECT kode_aturan, nama_pelanggaran, kategori, poin, sanksi_default "
+                   + "FROM aturan_poin ORDER BY kategori DESC, kode_aturan ASC";
 
         try (Connection conn = KoneksiDB.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
+                String sanksiDefault = rs.getString("sanksi_default");
                 list.add(new String[]{
+                    rs.getString("kode_aturan"),
                     rs.getString("nama_pelanggaran"),
                     rs.getString("kategori"),
-                    String.valueOf(rs.getInt("poin"))
+                    String.valueOf(rs.getInt("poin")),
+                    (sanksiDefault != null) ? sanksiDefault : ""
                 });
             }
         }

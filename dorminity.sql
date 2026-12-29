@@ -179,7 +179,7 @@ INSERT INTO gedung (kode_gedung, nama_gedung, jenis_gedung, jumlah_lantai) VALUE
 ('PUTRI-11', 'Gedung Putri 11', 'PUTRI', 4);
 
 -- ============================================================================
--- SEED DATA: KAMAR OTOMATIS UNTUK 18 GEDUNG (1.386 Kamar)
+-- SEED DATA: KAMAR OTOMATIS UNTUK 18 GEDUNG (1.386 Kamar x 4 = 5.544 Slot)
 -- Lantai 1: 101-120 | Lantai 2: 202-220 | Lantai 3: 302-320 | Lantai 4: 402-420
 -- ============================================================================
 INSERT INTO kamar (nomor_kamar, kode_gedung, lantai, kapasitas, terisi, status_kamar)
@@ -206,13 +206,11 @@ CROSS JOIN lantai_seq l
 CROSS JOIN nomor_seq n
 WHERE NOT (l.lantai > 1 AND n.no_urut = 1);
 
--- Set status beberapa kamar untuk skenario demo (PENUH, TERISI SEBAGIAN, PERBAIKAN)
-UPDATE kamar SET terisi = 2, status_kamar = 'PENUH'     WHERE nomor_kamar = 'PUTRA-1-101';
-UPDATE kamar SET terisi = 1, status_kamar = 'TERSEDIA'  WHERE nomor_kamar = 'PUTRI-A-101';
+-- Tandai kamar PERBAIKAN sebelum generator mahasiswa berjalan
 UPDATE kamar SET terisi = 0, status_kamar = 'PERBAIKAN' WHERE nomor_kamar = 'PUTRI-10-202';
 
 -- ============================================================================
--- SEED DATA: USERS (Semua Role + Kondisi Edge-Case Presentasi)
+-- SEED DATA: USERS UTAMA (Semua Role + Kondisi Edge-Case Presentasi)
 -- ============================================================================
 INSERT INTO users (
     nomor_induk, nama, password, role, jenis_kelamin,
@@ -231,9 +229,13 @@ INSERT INTO users (
 ('103052400103', 'Nadia Kusuma', 'mhs123', 'MAHASISWA', 'P',
  'S1 Sistem Informasi', 'PUTRI-A', 'PUTRI-A-101', NULL, NULL, NULL),
 
--- Mahasiswa 4: Mahasiswa baru belum dapat kamar (untuk tes alokasi kamar HelpDesk)
+-- Mahasiswa 4: Mahasiswa putra baru belum dapat kamar (tes alokasi kamar HelpDesk)
 ('103052400104', 'Fajar Nugroho', 'mhs123', 'MAHASISWA', 'L',
  'S1 Teknik Industri', NULL, NULL, NULL, NULL, NULL),
+
+-- Mahasiswa 5: Mahasiswa putri baru belum dapat kamar (tes alokasi & validasi gender)
+('103052400105', 'Nisa Aulia', 'mhs123', 'MAHASISWA', 'P',
+ 'S1 Sains Data', NULL, NULL, NULL, NULL, NULL),
 
 -- Senior Resident Putra & Putri
 ('SR001', 'Dimas Pratama', 'sr123', 'SENIOR_RESIDENT', 'L',
@@ -245,6 +247,96 @@ INSERT INTO users (
 -- HelpDesk
 ('HD001', 'Siti Aminah', 'hd123', 'HELPDESK', 'P',
  NULL, NULL, NULL, NULL, NULL, 'Shift Pagi (08.00 - 16.00)');
+
+-- ============================================================================
+-- SEED DATA: GENERATOR ~4.150+ MAHASISWA DUMMY (~75% OKUPANSI, KAPASITAS 4)
+-- Skenario kamar demo dijaga:
+--   PUTRA-1-101  -> 4/4 (PENUH, termasuk Raka & Budi)
+--   PUTRA-1-102  -> 2/4 (TERSEDIA)
+--   PUTRA-1-103  -> 0/4 (TERSEDIA, kosong)
+--   PUTRI-A-101  -> 4/4 (PENUH, termasuk Nadia)
+--   PUTRI-10-202 -> 0/4 (PERBAIKAN)
+-- Password seluruh akun mahasiswa hasil generator: mhs123
+-- ============================================================================
+INSERT INTO users (
+    nomor_induk, nama, password, role, jenis_kelamin,
+    program_studi, kode_gedung, nomor_kamar,
+    blok_tanggung_jawab, jumlah_mahasiswa_binaan, shift_kerja
+)
+SELECT
+    CONCAT('1030526', LPAD(x.rn, 5, '0')) AS nomor_induk,
+    CASE
+        WHEN x.jenis_gedung = 'PUTRA' THEN CONCAT(
+            ELT(1 + MOD(x.rn, 12), 'Aditya','Bima','Cahya','Daffa','Eka','Farhan','Gilang','Hafiz','Iqbal','Joko','Kevin','Lutfi'),
+            ' ',
+            ELT(1 + MOD(x.rn DIV 12, 12), 'Pratama','Saputra','Hidayat','Ramadhan','Kurniawan','Nugroho','Wijaya','Santoso','Maulana','Setiawan','Fauzan','Hakim')
+        )
+        ELSE CONCAT(
+            ELT(1 + MOD(x.rn, 12), 'Aulia','Bella','Citra','Dewi','Eka','Fitri','Gita','Hana','Indah','Jasmine','Kartika','Laras'),
+            ' ',
+            ELT(1 + MOD(x.rn DIV 12, 12), 'Putri','Rahma','Sari','Maharani','Kusuma','Permata','Azzahra','Lestari','Wulandari','Pratiwi','Anjani','Nabila')
+        )
+    END AS nama,
+    'mhs123' AS password,
+    'MAHASISWA' AS role,
+    IF(x.jenis_gedung = 'PUTRA', 'L', 'P') AS jenis_kelamin,
+    ELT(1 + MOD(x.rn, 8),
+        'S1 Sains Data','S1 Informatika','S1 Teknik Elektro','S1 Sistem Informasi',
+        'S1 Teknik Industri','S1 Teknologi Informasi','S1 Rekayasa Perangkat Lunak','S1 Teknik Telekomunikasi'
+    ) AS program_studi,
+    x.kode_gedung,
+    x.nomor_kamar,
+    NULL, NULL, NULL
+FROM (
+    SELECT
+        k.nomor_kamar,
+        k.kode_gedung,
+        g.jenis_gedung,
+        s.slot,
+        ROW_NUMBER() OVER (ORDER BY k.nomor_kamar, s.slot) AS rn
+    FROM kamar k
+    JOIN gedung g ON g.kode_gedung = k.kode_gedung
+    CROSS JOIN (
+        SELECT 1 AS slot UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+    ) s
+    LEFT JOIN (
+        SELECT nomor_kamar, COUNT(*) AS existing_isi
+        FROM users
+        WHERE role = 'MAHASISWA' AND nomor_kamar IS NOT NULL
+        GROUP BY nomor_kamar
+    ) u ON u.nomor_kamar = k.nomor_kamar
+    WHERE k.status_kamar <> 'PERBAIKAN'
+      AND s.slot > COALESCE(u.existing_isi, 0)
+      AND s.slot <= CASE k.nomor_kamar
+          WHEN 'PUTRA-1-101' THEN 4
+          WHEN 'PUTRA-1-102' THEN 2
+          WHEN 'PUTRA-1-103' THEN 0
+          WHEN 'PUTRI-A-101' THEN 4
+          ELSE CASE MOD(k.lantai * 7 + CAST(RIGHT(k.nomor_kamar, 2) AS UNSIGNED) * 3 + ASCII(RIGHT(k.kode_gedung, 1)), 10)
+              WHEN 0 THEN 0
+              WHEN 1 THEN 1
+              WHEN 2 THEN 2
+              WHEN 3 THEN 3
+              ELSE 4
+          END
+      END
+) x;
+
+-- Sinkronkan kolom terisi & status_kamar dengan jumlah penghuni aktual di tabel users
+UPDATE kamar k
+LEFT JOIN (
+    SELECT nomor_kamar, COUNT(*) AS jml
+    FROM users
+    WHERE role = 'MAHASISWA' AND nomor_kamar IS NOT NULL
+    GROUP BY nomor_kamar
+) u ON u.nomor_kamar = k.nomor_kamar
+SET
+    k.terisi = COALESCE(u.jml, 0),
+    k.status_kamar = CASE
+        WHEN k.status_kamar = 'PERBAIKAN' THEN 'PERBAIKAN'
+        WHEN COALESCE(u.jml, 0) >= k.kapasitas THEN 'PENUH'
+        ELSE 'TERSEDIA'
+    END;
 
 -- ============================================================================
 -- SEED DATA: PERIZINAN
@@ -274,15 +366,17 @@ INSERT INTO laporan (
 
 -- ============================================================================
 -- SEED DATA: ATURAN POIN & CATATAN KEDISIPLINAN
+-- Pelanggaran RINGAN: memakai sanksi sosial (tanpa notifikasi orang tua)
+-- Pelanggaran BERAT : sanksi_sosial NULL, wajib_lapor_ortu TRUE (notifikasi ortu)
 -- ============================================================================
 INSERT INTO aturan_poin (kode_aturan, nama_pelanggaran, kategori, poin, sanksi_default) VALUES
 ('R-01', 'Terlambat kembali melewati jam malam asrama (22.00 WIB)', 'RINGAN', 10, 'Membersihkan area koridor lantai'),
 ('R-02', 'Tidak mengikuti jadwal piket kebersihan selasar', 'RINGAN', 10, 'Menyapu dan mengepel ruang bersama'),
 ('R-03', 'Membuang sampah sembarangan di area gedung', 'RINGAN', 15, 'Membersihkan area taman sekitar gedung'),
-('B-01', 'Membawa kompor gas atau alat masak berapi terbuka', 'BERAT', 25, 'Penyitaan alat masak & wajib lapor orang tua'),
-('B-02', 'Membawa hewan peliharaan ke dalam area asrama', 'BERAT', 25, 'Mengeluarkan hewan dari asrama & pembinaan SR'),
-('B-03', 'Membawa tamu non-penghuni menginap tanpa izin', 'BERAT', 30, 'Surat Peringatan & wajib lapor orang tua'),
-('B-04', 'Merokok atau vaping di dalam kamar maupun gedung asrama', 'BERAT', 40, 'Surat Peringatan Keras & wajib lapor orang tua');
+('B-01', 'Membawa kompor gas atau alat masak berapi terbuka', 'BERAT', 25, NULL),
+('B-02', 'Membawa hewan peliharaan ke dalam area asrama', 'BERAT', 25, NULL),
+('B-03', 'Membawa tamu non-penghuni menginap tanpa izin', 'BERAT', 30, NULL),
+('B-04', 'Merokok atau vaping di dalam kamar maupun gedung asrama', 'BERAT', 40, NULL);
 
 INSERT INTO catatan_disiplin (
     nim_mahasiswa, dicatat_oleh, kode_aturan, nama_pelanggaran,
@@ -292,4 +386,4 @@ INSERT INTO catatan_disiplin (
  '2026-12-01', 'RINGAN', 10, 'Membersihkan area koridor lantai', FALSE),
 
 ('103052400102', 'SR001', 'B-01', 'Membawa kompor gas atau alat masak berapi terbuka',
- '2026-12-03', 'BERAT', 25, 'Penyitaan kompor portable & lapor orang tua', TRUE);
+ '2026-12-03', 'BERAT', 25, NULL, TRUE);
