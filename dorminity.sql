@@ -1,4 +1,4 @@
-dorminity_db-- ============================================================================
+-- ============================================================================
 -- DATABASE SCHEMA & SEED DATA: DORMINITY (Sistem Informasi Manajemen Asrama)
 -- ============================================================================
 
@@ -198,7 +198,7 @@ SELECT
     CONCAT(g.kode_gedung, '-', (l.lantai * 100 + n.no_urut)) AS nomor_kamar,
     g.kode_gedung,
     l.lantai,
-    2 AS kapasitas,
+    4 AS kapasitas,
     0 AS terisi,
     'TERSEDIA' AS status_kamar
 FROM gedung g
@@ -293,5 +293,3 @@ INSERT INTO catatan_disiplin (
 
 ('103052400102', 'SR001', 'B-01', 'Membawa kompor gas atau alat masak berapi terbuka',
  '2026-12-03', 'BERAT', 25, 'Penyitaan kompor portable & lapor orang tua', TRUE);
- 
-db_dorminity
