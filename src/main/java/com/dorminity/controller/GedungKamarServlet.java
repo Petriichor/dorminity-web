@@ -5,23 +5,18 @@ import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.List;
 
 import com.dorminity.dao.GedungKamarDAO;
-import com.dorminity.dao.KamarView;
 import com.dorminity.exception.KamarPenuhException;
-import com.dorminity.model.Gedung;
-import com.dorminity.model.GedungPutra;
-import com.dorminity.model.GedungPutri;
 import com.dorminity.model.Mahasiswa;
 
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import jakarta.servlet.RequestDispatcher;
 
 @WebServlet("/gedung-kamar")
 public class GedungKamarServlet extends HttpServlet {
@@ -35,50 +30,51 @@ public class GedungKamarServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
-        throws ServletException, IOException {
+            throws ServletException, IOException {
 
-    HttpSession session = request.getSession(false);
-    if (session == null || session.getAttribute("userLogin") == null) {
-        response.sendRedirect(request.getContextPath() + "/login");
-        return;
+        HttpSession session = request.getSession(false);
+        if (session == null || session.getAttribute("userLogin") == null) {
+            response.sendRedirect(request.getContextPath() + "/login");
+            return;
+        }
+
+        response.setCharacterEncoding("UTF-8");
+
+        try {
+            String filterGedung = request.getParameter("gedung");
+            if (filterGedung != null) {
+                filterGedung = filterGedung.trim();
+            }
+
+            request.setAttribute("selectedGedung", filterGedung);
+            request.setAttribute("listKamar", dao.getDaftarKamar(filterGedung));
+            request.setAttribute("listKamarSemua", dao.getDaftarKamar("Semua"));
+            request.setAttribute("listGedung", dao.getNamaGedungList());
+            request.setAttribute("totalKamar", dao.getTotalKamar());
+            request.setAttribute("totalKapasitas", dao.getTotalKapasitas());
+            request.setAttribute("totalPenghuni", dao.getTotalPenghuniTerisi());
+            request.setAttribute("jumlahKamarPenuh", dao.getJumlahKamarPenuh());
+
+            Object flash = session.getAttribute("flashMessage");
+            if (flash != null) {
+                request.setAttribute("flashMessage", flash.toString());
+                request.setAttribute("flashType", session.getAttribute("flashType"));
+                session.removeAttribute("flashMessage");
+                session.removeAttribute("flashType");
+            }
+
+            RequestDispatcher rd = request.getRequestDispatcher("/gedung-kamar.jsp");
+            if (!response.isCommitted()) {
+                rd.forward(request, response);
+            }
+        } catch (SQLException e) {
+            log("Gagal memuat data gedung & kamar", e);
+            if (!response.isCommitted()) {
+                response.reset();
+                throw new ServletException("Gagal memuat data gedung & kamar", e);
+            }
+        }
     }
-
-    response.setCharacterEncoding("UTF-8");
-
-    try {
-        String filterGedung = request.getParameter("gedung");
-        if (filterGedung != null) {
-            filterGedung = filterGedung.trim();
-        }
-
-        request.setAttribute("selectedGedung", filterGedung);
-        request.setAttribute("listKamar", dao.getDaftarKamar(filterGedung));
-        request.setAttribute("listGedung", dao.getNamaGedungList());
-        request.setAttribute("totalKamar", dao.getTotalKamar());
-        request.setAttribute("totalKapasitas", dao.getTotalKapasitas());
-        request.setAttribute("totalPenghuni", dao.getTotalPenghuniTerisi());
-        request.setAttribute("jumlahKamarPenuh", dao.getJumlahKamarPenuh());
-
-        Object flash = session.getAttribute("flashMessage");
-        if (flash != null) {
-            request.setAttribute("flashMessage", flash.toString());
-            request.setAttribute("flashType", session.getAttribute("flashType"));
-            session.removeAttribute("flashMessage");
-            session.removeAttribute("flashType");
-        }
-
-        RequestDispatcher rd = request.getRequestDispatcher("/gedung-kamar.jsp");
-        if (!response.isCommitted()) {
-            rd.forward(request, response);
-        }
-    } catch (SQLException e) {
-        log("Gagal memuat data gedung & kamar", e);
-        if (!response.isCommitted()) {
-            response.reset();
-            throw new ServletException("Gagal memuat data gedung & kamar", e);
-        }
-    }
-}
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -91,8 +87,14 @@ public class GedungKamarServlet extends HttpServlet {
         }
 
         Object user = session.getAttribute("userLogin");
-        String role = getRole(user);
-        if (!"HelpDesk".equalsIgnoreCase(role)) {
+        Object sessionRole = session.getAttribute("userRole");
+
+        boolean isHelpDesk =
+                (sessionRole != null && "HelpDesk".equalsIgnoreCase(sessionRole.toString().trim()))
+                || (user != null && "HelpDesk".equalsIgnoreCase(user.getClass().getSimpleName()))
+                || "HelpDesk".equalsIgnoreCase(getRole(user).trim());
+
+        if (!isHelpDesk) {
             setFlash(session, "danger", "Fitur alokasi kamar khusus HelpDesk.");
             response.sendRedirect(request.getContextPath() + "/gedung-kamar");
             return;
@@ -121,15 +123,22 @@ public class GedungKamarServlet extends HttpServlet {
                 throw new IllegalArgumentException("NIM " + nim + " tidak terdaftar sebagai mahasiswa.");
             }
 
-            // Reuse class model: validasi gender mahasiswa terhadap jenis gedung.
+            // Validasi gender mahasiswa terhadap jenis gedung
             String jenisGedung = dao.getJenisGedung(namaGedung);
             if (jenisGedung == null) {
                 throw new IllegalArgumentException("Gedung " + namaGedung + " tidak ditemukan.");
             }
-            Gedung gedung = "L".equalsIgnoreCase(jenisGedung)
-                    ? new GedungPutra(namaGedung)
-                    : new GedungPutri(namaGedung);
-            if (!gedung.validasiGender(mhs)) {
+
+            String jk = mhs.getJenisKelamin() == null ? "" : mhs.getJenisKelamin().trim().toUpperCase();
+            String jg = jenisGedung.trim().toUpperCase();
+
+            boolean isGedungPutra = "L".equals(jg) || "PUTRA".equals(jg) || "PRIA".equals(jg);
+            boolean isGedungPutri = "P".equals(jg) || "PUTRI".equals(jg) || "WANITA".equals(jg);
+
+            boolean isMhsLaki = "L".equals(jk) || "LAKI-LAKI".equals(jk) || "MALE".equals(jk) || "PRIA".equals(jk);
+            boolean isMhsPerempuan = "P".equals(jk) || "PEREMPUAN".equals(jk) || "FEMALE".equals(jk) || "WANITA".equals(jk);
+
+            if ((isGedungPutra && !isMhsLaki) || (isGedungPutri && !isMhsPerempuan)) {
                 throw new IllegalArgumentException(
                         "Jenis kelamin mahasiswa tidak sesuai dengan ketentuan " + namaGedung + ".");
             }
@@ -150,12 +159,24 @@ public class GedungKamarServlet extends HttpServlet {
     }
 
     private String getRole(Object user) {
-        try {
-            Object role = user.getClass().getMethod("getRole").invoke(user);
-            return role == null ? "" : role.toString();
-        } catch (ReflectiveOperationException e) {
+        if (user == null) {
             return "";
         }
+        if (user instanceof String) {
+            return (String) user;
+        }
+        String[] candidateMethods = {"getRole", "getPeran", "getRoleName", "getUserRole"};
+        for (String methodName : candidateMethods) {
+            try {
+                Object role = user.getClass().getMethod(methodName).invoke(user);
+                if (role != null) {
+                    return role.toString();
+                }
+            } catch (ReflectiveOperationException ignored) {
+                // Coba nama method berikutnya
+            }
+        }
+        return "";
     }
 
     private String trim(String s) {
