@@ -22,7 +22,8 @@ public class GedungKamarDAO {
                         + "GROUP_CONCAT(u.nama ORDER BY u.nama SEPARATOR ', ') AS penghuni "
                         + "FROM kamar k "
                         + "JOIN gedung g ON g.kode_gedung = k.kode_gedung "
-                        + "LEFT JOIN users u ON u.nomor_kamar = k.nomor_kamar AND u.role = 'MAHASISWA' ");
+                        + "LEFT JOIN users u ON u.kode_gedung = k.kode_gedung "
+                        + "AND u.nomor_kamar = k.nomor_kamar AND u.role = 'MAHASISWA' ");
 
         boolean filter = filterGedung != null
                 && !filterGedung.isBlank()
@@ -30,7 +31,7 @@ public class GedungKamarDAO {
         if (filter) {
             sql.append("WHERE g.nama_gedung = ? OR g.kode_gedung = ? ");
         }
-        sql.append("GROUP BY k.nomor_kamar, g.nama_gedung, k.kapasitas, k.status_kamar "
+        sql.append("GROUP BY k.kode_gedung, k.nomor_kamar, g.nama_gedung, k.kapasitas, k.status_kamar "
                 + "ORDER BY g.nama_gedung, k.nomor_kamar");
 
         try (Connection conn = KoneksiDB.getConnection();
@@ -115,9 +116,10 @@ public class GedungKamarDAO {
 
     public int getJumlahKamarPenuh() throws SQLException {
         String sql = "SELECT COUNT(*) FROM ("
-                + "SELECT k.nomor_kamar FROM kamar k "
-                + "LEFT JOIN users u ON u.nomor_kamar = k.nomor_kamar AND u.role = 'MAHASISWA' "
-                + "GROUP BY k.nomor_kamar, k.kapasitas "
+                + "SELECT k.kode_gedung, k.nomor_kamar FROM kamar k "
+                + "LEFT JOIN users u ON u.kode_gedung = k.kode_gedung "
+                + "AND u.nomor_kamar = k.nomor_kamar AND u.role = 'MAHASISWA' "
+                + "GROUP BY k.kode_gedung, k.nomor_kamar, k.kapasitas "
                 + "HAVING COUNT(u.nomor_induk) >= k.kapasitas) AS kamar_penuh";
         return getIntScalar(sql);
     }
@@ -169,9 +171,10 @@ public class GedungKamarDAO {
 
             int terisi;
             String sqlHitung = "SELECT COUNT(*) FROM users "
-                    + "WHERE nomor_kamar = ? AND role = 'MAHASISWA'";
+                    + "WHERE kode_gedung = ? AND nomor_kamar = ? AND role = 'MAHASISWA'";
             try (PreparedStatement ps = conn.prepareStatement(sqlHitung)) {
-                ps.setString(1, nomorKamar);
+                ps.setString(1, kodeGedung);
+                ps.setString(2, nomorKamar);
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
                     terisi = rs.getInt(1);
@@ -198,10 +201,12 @@ public class GedungKamarDAO {
             int terisiBaru = terisi + 1;
             String statusBaru = terisiBaru >= kapasitas ? "PENUH" : "TERSEDIA";
             try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE kamar SET terisi = ?, status_kamar = ? WHERE nomor_kamar = ?")) {
+                    "UPDATE kamar SET terisi = ?, status_kamar = ? "
+                            + "WHERE kode_gedung = ? AND nomor_kamar = ?")) {
                 ps.setInt(1, terisiBaru);
                 ps.setString(2, statusBaru);
-                ps.setString(3, nomorKamar);
+                ps.setString(3, kodeGedung);
+                ps.setString(4, nomorKamar);
                 ps.executeUpdate();
             }
 
