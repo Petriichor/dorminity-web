@@ -208,7 +208,7 @@
     <script>
         // Data kamar dari server untuk opsi dropdown nomor kamar
         const daftarKamar = [
-            <c:forEach var="k" items="${listKamar}" varStatus="s">
+            <c:forEach var="k" items="${not empty listKamarSemua ? listKamarSemua : listKamar}" varStatus="s">
             {
                 nomor: "<c:out value="${k.nomorKamar}"/>",
                 gedung: "<c:out value="${k.namaGedung}"/>",
